@@ -1,15 +1,15 @@
 // What the mod reads from Heroku and GitHub.
 import type { EngineInterface } from 'claude-code'
 
-import type { App, Card, Dyno, Gap, Main, Pipeline, Review, Stage, View } from '../types'
-import { STAGES, checkOf, deployState, feederOf, targetsOf } from './pipeline'
-import type { Build, Release, TestRun } from './pipeline'
-import { ciOf } from './parse'
+import type { App, Card, Dyno, Gap, Main, Pipeline, PullRequest, Review, Stage, View } from '../types'
+import { STAGES, changesOf, checkOf, deployState, feederOf, targetsOf } from './pipeline'
+import type { Build, Commit, Release, TestRun } from './pipeline'
+import { ciOf, failingOf } from './parse'
 import { sh } from './shell'
 
 const API = 'https://api.heroku.com'
 // ponytail: this API is undocumented; it maps a pipeline to its GitHub repo.
-// If it goes away, `/environments <pipeline>` stores the link by hand.
+// If it goes away, `/heroku-pipeline <name>` stores the link by hand.
 const GITHUB_LINKS = 'https://kolkrabbi.heroku.com'
 
 // Caches: a reload starts them over.
@@ -135,9 +135,10 @@ export async function gapOf($: EngineInterface, repo: string, base: string, head
       'api',
       `repos/${repo}/compare/${key}`,
       '--jq',
-      '{ahead: .ahead_by, missing: .behind_by, titles: [.commits[].commit.message | split("\\n")[0]]}',
+      '{ahead: .ahead_by, missing: .behind_by, commits: [.commits[] | {sha, message: .commit.message, at: .commit.committer.date, parent: .parents[0].sha}]}',
     ])
-    const gap = JSON.parse(out) as Gap
+    const found = JSON.parse(out) as { ahead: number; missing: number; commits: Commit[] }
+    const gap: Gap = { ahead: found.ahead, missing: found.missing, changes: changesOf(found.commits, head) }
     gaps.set(key, gap)
 
     return gap
@@ -259,4 +260,29 @@ export async function loadReviews($: EngineInterface, pipeline: Pipeline, number
         return { pr: one.pr_number!, status: one.status, card }
       }),
   )
+}
+
+/** A pull request, else the checked out branch's; null when GitHub knows none. */
+export async function findPullRequest(
+  $: EngineInterface,
+  cwd: string,
+  number?: number,
+): Promise<PullRequest | null> {
+  try {
+    const which = number === undefined ? [] : [String(number)]
+    const found = JSON.parse(
+      await sh($, 'gh', ['pr', 'view', ...which, '--json', 'number,title,url,state,isDraft,statusCheckRollup'], cwd),
+    )
+
+    return {
+      number: found.number,
+      title: found.title,
+      url: found.url,
+      state: found.state === 'OPEN' ? (found.isDraft ? 'draft' : 'open') : found.state === 'MERGED' ? 'merged' : 'closed',
+      ci: ciOf(found.statusCheckRollup ?? []),
+      failing: failingOf(found.statusCheckRollup ?? []),
+    }
+  } catch {
+    return null
+  }
 }

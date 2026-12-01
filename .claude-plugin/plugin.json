@@ -1,7 +1,0 @@
-{
-  "name": "environments",
-  "version": "0.4.0",
-  "description": "Your project's environments above the prompt: local Symfony site, pull requests and Heroku pipeline",
-  "types": "./types/index.d.ts",
-  "license": "MIT"
-}

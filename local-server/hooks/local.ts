@@ -1,9 +1,9 @@
 // What the mod reads from this computer.
 import type { EngineInterface } from 'claude-code'
 
-import type { Git, Local, PullRequest } from '../types'
+import type { Git, Local } from '../types'
 import { errorsIn } from './logs'
-import { ciOf, parseConsumers, parseServices, parseStatus, usesQueue } from './parse'
+import { parseConsumers, parseServices, parseStatus, usesQueue } from './parse'
 import { sh } from './shell'
 import { announcedUrl, listening, parseEnv, phpServer, siteUrl } from './site'
 
@@ -86,7 +86,7 @@ async function phpServerIn($: EngineInterface, cwd: string): Promise<string | nu
  * Symfony CLI tracks its servers by folder, so another checkout's server on the
  * same port is never taken for this one. Null outside a Symfony project.
  */
-export async function findSite($: EngineInterface, cwd: string): Promise<NonNullable<Local>['site']> {
+export async function findSite($: EngineInterface, cwd: string): Promise<NonNullable<Local>['site'] | null> {
   const isSymfony =
     (await $.fs.exists(`${cwd}/bin/console`)) && (await $.fs.exists(`${cwd}/config/bundles.php`))
   if (!isSymfony) return null
@@ -138,29 +138,5 @@ export async function findStack($: EngineInterface, cwd: string): Promise<Stack>
     services,
     workers: { count: consumers.length, queues: [...new Set(consumers.flatMap(one => one.queues))].sort() },
     errors,
-  }
-}
-
-/** A pull request, else the checked out branch's; null when GitHub knows none. */
-export async function findPullRequest(
-  $: EngineInterface,
-  cwd: string,
-  number?: number,
-): Promise<PullRequest | null> {
-  try {
-    const which = number === undefined ? [] : [String(number)]
-    const found = JSON.parse(
-      await sh($, 'gh', ['pr', 'view', ...which, '--json', 'number,title,url,state,isDraft,statusCheckRollup'], cwd),
-    )
-
-    return {
-      number: found.number,
-      title: found.title,
-      url: found.url,
-      state: found.state === 'OPEN' ? (found.isDraft ? 'draft' : 'open') : found.state === 'MERGED' ? 'merged' : 'closed',
-      ci: ciOf(found.statusCheckRollup ?? []),
-    }
-  } catch {
-    return null
   }
 }

@@ -4,8 +4,11 @@ export type Deploy = 'ok' | 'building' | 'releasing' | 'failed' | 'none'
 
 export type Check = { state: 'ok' | 'failed' | 'running'; number: number }
 
+/** A pull request, or a commit pushed straight to the branch, that a promotion would ship. */
+export type Change = { number: number | null; title: string; at: string | null }
+
 /** What `head` brings that `base` lacks, and what `base` has that `head` lacks. */
-export type Gap = { ahead: number; missing: number; titles: string[] }
+export type Gap = { ahead: number; missing: number; changes: Change[] }
 
 export type App = {
   id: string
@@ -60,8 +63,12 @@ export type Confirm = {
   source: string
   releaseId: string
   commit: string
+  /** From one stage to the next, in words. */
+  route: string
   targets: Target[]
-  titles: string[]
+  /** Newest first. */
+  changes: Change[]
+  diffUrl: string | null
   /** Why this promotion is a forced one; empty when the source is ready. */
   warnings: string[]
   error: string | null
@@ -69,33 +76,13 @@ export type Confirm = {
 
 export type Promotion = {
   id: string
-  targets: { id: string; name: string }[]
+  commit: string
+  targets: { id: string; name: string; state: 'pending' | 'succeeded' | 'failed' }[]
   state: 'pending' | 'succeeded' | 'failed'
   error: string | null
 }
 
-export type Git = { branch: string; head: string; unpushed: number; changed: number }
-
-export type Service = { name: string; isUp: boolean }
-
-/** This computer's side of the project; null where there is neither a Symfony site nor a pipeline. */
-export type Local = {
-  folder: string
-  /** Null outside a Symfony project. */
-  site: { state: 'running'; url: string } | { state: 'stopped' } | null
-  git: Git | null
-  /** Null without a Compose file; 'off' when Docker does not answer. */
-  services: Service[] | 'off' | null
-  /** Null where the project has no Messenger. */
-  workers: { count: number; queues: string[] } | null
-  /** The errors the logs hold: how many in the last hour, and the latest ones. */
-  errors: { recent: number; last: LogError[] }
-} | null
-
 export type LogError = { at: string | null; source: string; text: string }
-
-/** What the person asked of the local server, until it shows. */
-export type ServerAction = { pending: 'starting' | 'stopping' | null; since: number; note: string | null }
 
 export type PullRequest = {
   number: number
@@ -103,18 +90,18 @@ export type PullRequest = {
   url: string
   state: 'open' | 'draft' | 'merged' | 'closed'
   ci: 'ok' | 'running' | 'failed' | null
+  /** The checks that fail, as GitHub names them. */
+  failing: { name: string; url: string }[]
 }
 
 export type Pipeline = { id: string; name: string; repo: string }
 
 declare module 'claude-code' {
   interface PluginState {
-    environments: {
-      local: Shaped<Local>
+    'heroku-pipeline': {
       appErrors: Shaped<Record<string, AppErrors>>
       /** When Claude last merged a pull request, until its build shows. */
       mergedAt: Shaped<number | null>
-      server: Shaped<ServerAction>
       /** The numbers of the pull requests this session works on. */
       tracked: Shaped<number[]>
       /** Those among them still open. */
@@ -125,6 +112,8 @@ declare module 'claude-code' {
       confirm: Shaped<Confirm | null>
       promotion: Shaped<Promotion | null>
       note: Shaped<string | null>
+      /** The person unfolded a band that had nothing to ask of them. */
+      isOpen: Shaped<boolean>
     }
   }
 }

@@ -1,5 +1,5 @@
-// Pure readers of what git, Docker and GitHub print: the tests run them on samples.
-import type { Local, PullRequest, Service } from '../types'
+// Pure readers of what git and Docker print: the tests run them on samples.
+import type { Local, Service } from '../types'
 
 /** `git status --porcelain=v2 --branch`. */
 export function parseStatus(text: string) {
@@ -37,46 +37,6 @@ export function parseConsumers(text: string) {
 
     return [{ pid: found[1]!, queues: found[2]!.split(/\s+/).filter(word => word && !word.startsWith('-')) }]
   })
-}
-
-/** One verdict for the checks GitHub lists on a pull request. */
-export function ciOf(
-  checks: { status?: string; conclusion?: string; state?: string }[],
-): PullRequest['ci'] {
-  if (checks.length === 0) return null
-  // A check run says `conclusion` once `status` is COMPLETED; a status says `state`.
-  const results = checks.map(check => check.state ?? (check.status === 'COMPLETED' ? check.conclusion : 'PENDING'))
-  if (results.some(one => ['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT'].includes(one ?? ''))) return 'failed'
-
-  return results.some(one => ['PENDING', 'EXPECTED'].includes(one ?? '')) ? 'running' : 'ok'
-}
-
-const VERBS = /\bgh\s+pr\s+(create|checkout|view|diff|checks|review|merge|comment|edit|ready)\b([^;&|\n]*)/g
-
-/**
- * The pull requests of `repo` a shell command works on: the number or address a
- * `gh pr` command names, or the address `gh pr create` prints.
- */
-export function prNumbersIn(command: string, output: string, repo: string): number[] {
-  // Titles and bodies quote other numbers: heredocs and quoted text go first.
-  const bare = command
-    .replace(/<<-?\s*['"]?(\w+)['"]?[\s\S]*?^\s*\1\b/gm, '')
-    .replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, '""')
-  const urls = (text: string) =>
-    [...text.matchAll(/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/gi)]
-      .filter(found => found[1]!.toLowerCase() === repo)
-      .map(found => Number(found[2]))
-  const numbers = [...bare.matchAll(VERBS)].flatMap(([, verb, rest = '']) => {
-    if (verb === 'create') return urls(output)
-    const other = /(?:--repo|-R)[\s=]+(\S+)/.exec(rest)?.[1]
-    if (other !== undefined && other.toLowerCase() !== repo) return []
-    const words = rest.replace(/(?:--interval|-i|--repo|-R|--match-head-commit)[\s=]+\S+/g, '').split(/\s+/)
-    const number = words.map(word => /^#?(\d+)$/.exec(word)?.[1]).find(Boolean)
-
-    return number ? [Number(number)] : urls(rest)
-  })
-
-  return [...new Set(numbers)]
 }
 
 /** Whether a Messenger config queues messages: with `sync://` alone, no worker is expected. */

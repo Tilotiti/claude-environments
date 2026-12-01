@@ -1,6 +1,40 @@
-import type { App, Card, Check, Deploy, Main, Stage, Verdict } from '../types'
+import type { App, Card, Change, Check, Deploy, Main, Stage, Verdict } from '../types'
+import { plural } from './style'
+import type { Step } from './style'
 
 export const STAGES: Stage[] = ['review', 'development', 'staging', 'production']
+
+export const STAGE_LABELS: Record<Stage, string> = {
+  review: 'Review apps',
+  development: 'Development',
+  staging: 'Staging',
+  production: 'Production',
+}
+
+export const compareUrl = (repo: string, base: string, head: string) =>
+  `https://github.com/${repo}/compare/${base}...${head}`
+
+export type Commit = { sha: string; message: string; at: string | null; parent: string | null }
+
+/**
+ * What a promotion ships, newest first: along the branch's own line from `head`,
+ * the pull requests merged or squashed into it, and what was pushed straight to it.
+ */
+export function changesOf(commits: Commit[], head: string): Change[] {
+  const bySha = new Map(commits.map(one => [one.sha, one]))
+  const own: Commit[] = []
+  for (let one = bySha.get(head); one; one = bySha.get(one.parent ?? '')) own.push(one)
+
+  // GitHub cuts a long comparison before its head: show what it sent.
+  return (own.length ? own : commits.toReversed()).map(({ message, at }) => {
+    const [first = '', ...rest] = message.split('\n')
+    const merged = /^Merge pull request #(\d+)\b/.exec(first)
+    if (merged) return { number: Number(merged[1]), title: rest.find(text => text.trim()) ?? first, at }
+    const squashed = /^(.*?)\s*\(#(\d+)\)$/.exec(first)
+
+    return squashed ? { number: Number(squashed[2]), title: squashed[1]!, at } : { number: null, title: first, at }
+  })
+}
 
 export type Release = {
   id: string
@@ -60,8 +94,6 @@ export const isMoving = (app: App) =>
 
 export const hasCrashed = (card: Card) => card.dynos.some(one => one.crashed > 0)
 
-export type Step = 'ok' | 'running' | 'failed' | 'waiting'
-
 /** Where `commit` stands on its app; null once a newer deployment replaced it. */
 export function stepsOf(card: Card, commit: string): { build: Step; release: Step } | null {
   if (card.commit === commit) return { build: 'ok', release: 'ok' }
@@ -73,9 +105,6 @@ export function stepsOf(card: Card, commit: string): { build: Step; release: Ste
 
   return { build: 'ok', release }
 }
-
-export const plural = (count: number, one: string, many: string) =>
-  `${count} ${count > 1 ? many : one}`
 
 /** The apps of the next stage `source` can be promoted to now. */
 export function targetsOf(source: App, apps: App[]): App[] {

@@ -1,6 +1,7 @@
 // Starting and stopping the local server of the session's folder.
 import type { EngineInterface } from 'claude-code'
 
+import type { Holder } from '../types'
 import { envOf, pgrep, worksIn } from './local'
 import { sh } from './shell'
 
@@ -8,14 +9,15 @@ const TERMINAL = 'mcp__terminal__run_in_terminal'
 // A shell running the script itself, not a command that merely names it.
 const SCRIPT = /^(\d+)\s+(?:\S*\/)?(?:ba|z)?sh\s+(?:\S*\/)?bin\/server(?:\s|$)/
 
-/** The folder of the other project holding `port`, or null when it is free for `cwd`. */
-async function holderOf($: EngineInterface, port: string, cwd: string) {
+/** Who else listens on the port of `cwd`'s server; null when it is free for it. */
+export async function holderOf($: EngineInterface, port: string, cwd: string): Promise<Holder | null> {
   const held = await $.process.run(['lsof', '-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'])
   const pid = held.stdout.split('\n')[0]
   if (!pid || (await worksIn($, pid, cwd))) return null
   const where = await $.process.run(['lsof', '-a', '-p', pid, '-d', 'cwd', '-Fn'])
+  const path = where.stdout.split('\n').find(line => line.startsWith('n'))?.slice(1) ?? null
 
-  return where.stdout.split('\n').find(line => line.startsWith('n'))?.slice(1) ?? `process ${pid}`
+  return { port, path, name: path?.split('/').at(-1) || `process ${pid}` }
 }
 
 /** Wakes Docker Desktop for a script that needs it. Returns why it did not, or null. */
@@ -49,7 +51,7 @@ export async function startServer($: EngineInterface, cwd: string): Promise<stri
   }
   const port = (await envOf($, cwd)).SERVER_PORT
   const holder = port ? await holderOf($, port, cwd) : null
-  if (holder) return `Port ${port} is held by ${holder.split('/').at(-1)}. Stop that server first.`
+  if (holder) return `Port ${holder.port} is held by ${holder.name}. Stop that server first.`
 
   const asleep = await wakeDocker($, cwd)
   if (asleep) return asleep
@@ -99,4 +101,19 @@ export async function stopServer($: EngineInterface, cwd: string) {
     for (const [pid, parent] of pairs) if (pid && parent && tree.has(parent)) tree.add(pid)
   }
   await $.process.run(['kill', '-TERM', ...tree])
+}
+
+/**
+ * Stops the server of the folder that holds the port, then starts this one. It
+ * ends that folder's server alone: whatever else holds the port stays.
+ */
+export async function takeOver($: EngineInterface, holder: Holder, cwd: string): Promise<string | null> {
+  if (holder.path) await stopServer($, holder.path)
+  // The other script cleans up behind itself before it lets the port go.
+  for (let attempt = 0; attempt < 30; attempt++) {
+    if (!(await holderOf($, holder.port, cwd))) return startServer($, cwd)
+    await $.clock.sleep(1000)
+  }
+
+  return `Port ${holder.port} is still held by ${holder.name}.`
 }

@@ -5,8 +5,12 @@
   },
   "plugins": [
     {
-      "name": "environments",
-      "source": "./"
+      "name": "local-server",
+      "source": "./local-server"
+    },
+    {
+      "name": "heroku-pipeline",
+      "source": "./heroku-pipeline"
     }
   ]
 }

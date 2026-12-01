@@ -6,7 +6,7 @@ import type { EngineInterface } from 'claude-code'
  */
 export async function sh(
   $: EngineInterface,
-  bin: 'heroku' | 'gh' | 'git' | 'docker' | 'symfony' | 'open',
+  bin: 'git' | 'docker' | 'symfony' | 'open',
   args: string[],
   cwd?: string,
   timeoutMs?: number,
