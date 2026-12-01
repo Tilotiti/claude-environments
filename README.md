@@ -1,43 +1,24 @@
-# claude-environments
+# claude-environments (moved)
 
-Two Claude Code mods that show your project's environments above the prompt. Install one or both:
-with both, the local server sits above the pipeline, in the same style.
+This repository is archived. Each mod now has its own repository:
 
-| Mod | Shows |
-| --- | --- |
-| [local-server](local-server/README.md) | The Symfony server of the session's folder |
-| [heroku-pipeline](heroku-pipeline/README.md) | Review apps, staging and production of the repository's Heroku pipeline |
+| Mod | Shows | Repository |
+| --- | --- | --- |
+| local-server | The Symfony server of the session's folder | [Tilotiti/claude-mod-local-server](https://github.com/Tilotiti/claude-mod-local-server) |
+| heroku-pipeline | The repository's Heroku pipeline | [Tilotiti/claude-mod-heroku-pipeline](https://github.com/Tilotiti/claude-mod-heroku-pipeline) |
 
-## Install
-
-At the prompt of a terminal session:
-
-```
-/plugin install local-server --marketplace Tilotiti/claude-environments
-/plugin install heroku-pipeline --marketplace Tilotiti/claude-environments
-```
-
-From a shell:
+A copy installed from here keeps working and gets no update. To move, uninstall it, then install
+from the new repository:
 
 ```bash
-claude plugin install local-server --marketplace Tilotiti/claude-environments
+claude plugin uninstall local-server@claude-environments
+claude plugin install local-server --marketplace Tilotiti/claude-mod-local-server
 ```
 
 ```bash
-claude plugin install heroku-pipeline --marketplace Tilotiti/claude-environments
+claude plugin uninstall heroku-pipeline@claude-environments
+claude plugin install heroku-pipeline --marketplace Tilotiti/claude-mod-heroku-pipeline
 ```
-
-In the desktop app, where `/plugin` does not run: click + next to the prompt box, then Plugins,
-Add marketplace with `Tilotiti/claude-environments`, then Add plugin.
-
-The earlier `environments` mod is gone: uninstall it, then install the two above.
-
-## Requirements
-
-- macOS (the mods use `open`, `lsof` and `pgrep`).
-- Claude Code with mods; built and tested on 2.1.331.
-
-Links open in Google Chrome, or in the default browser without it.
 
 ## License
 
