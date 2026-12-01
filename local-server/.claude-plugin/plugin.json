@@ -1,6 +1,6 @@
 {
   "name": "local-server",
-  "version": "0.5.1",
+  "version": "0.5.3",
   "description": "The Symfony server of the session's folder, above the prompt",
   "types": "./types/index.d.ts",
   "license": "MIT"
